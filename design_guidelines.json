@@ -1,0 +1,136 @@
+{
+  "theme": "dark",
+  "archetype": "4 (Swiss & High-Contrast - Dark Mode Adaptation)",
+  "color_palette": {
+    "primary": "#00E676",
+    "primary_hover": "#00C853",
+    "background_base": "#0A0A0A",
+    "background_surface": "#121212",
+    "background_elevated": "#1A1A1A",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A0A0A0",
+    "text_tertiary": "#666666",
+    "border_subtle": "rgba(255, 255, 255, 0.1)",
+    "border_focus": "#00E676",
+    "status_success": "#00E676",
+    "status_warning": "#FFB300",
+    "status_error": "#FF3B30",
+    "status_info": "#007AFF"
+  },
+  "typography": {
+    "font_family_heading": "Outfit, system-ui, sans-serif",
+    "font_family_body": "Inter, system-ui, sans-serif",
+    "scales": {
+      "h1": "text-4xl tracking-tighter font-bold",
+      "h2": "text-3xl tracking-tight font-semibold",
+      "h3": "text-2xl tracking-tight font-medium",
+      "h4": "text-xl font-medium",
+      "body_large": "text-lg leading-relaxed",
+      "body_base": "text-base leading-relaxed",
+      "body_small": "text-sm text-secondary",
+      "label": "text-xs tracking-[0.2em] uppercase font-bold text-secondary"
+    }
+  },
+  "spacing_and_layout": {
+    "container_padding": "p-4 md:p-8",
+    "element_gap": "gap-4 md:gap-6",
+    "border_radius": {
+      "sm": "rounded-sm",
+      "md": "rounded-md",
+      "lg": "rounded-2xl",
+      "full": "rounded-full"
+    },
+    "grid_system": {
+      "mobile": "grid-cols-1",
+      "tablet": "grid-cols-2 md:grid-cols-4",
+      "desktop": "grid-cols-12 gap-8"
+    }
+  },
+  "components": {
+    "button": {
+      "primary": "bg-primary text-black font-semibold rounded-full px-6 py-4 flex items-center justify-center transition-all active:scale-95",
+      "secondary": "bg-background_elevated text-primary font-medium rounded-full px-6 py-4 border border-border_subtle flex items-center justify-center transition-all active:scale-95",
+      "outline": "border-2 border-primary text-primary font-medium rounded-full px-6 py-4 flex items-center justify-center transition-all"
+    },
+    "card": {
+      "default": "bg-background_surface rounded-2xl p-4 md:p-6 border border-border_subtle shadow-lg",
+      "interactive": "bg-background_surface rounded-2xl p-4 md:p-6 border border-border_subtle active:border-primary transition-colors"
+    },
+    "input": {
+      "default": "bg-background_elevated border border-border_subtle rounded-xl px-4 py-3 text-white focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+    },
+    "bottom_sheet": {
+      "container": "bg-background_surface rounded-t-3xl border-t border-border_subtle p-6 shadow-2xl",
+      "handle": "w-12 h-1 bg-border_subtle rounded-full mx-auto mb-6"
+    },
+    "progress_ring": {
+      "track": "stroke-background_elevated",
+      "fill": "stroke-primary transition-all duration-500",
+      "label": "text-5xl font-bold tracking-tighter text-white"
+    }
+  },
+  "media_urls": [
+    {
+      "category": "hero_image",
+      "url": "https://images.unsplash.com/photo-1707758283344-28fcbe00be37?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwyfHxFViUyMGNoYXJnaW5nJTIwc3RhdGlvbiUyMG5pZ2h0fGVufDB8fHx8MTc3NzYzMzQwOXww&ixlib=rb-4.1.0&q=85",
+      "description": "Hero background for customer login / onboarding"
+    },
+    {
+      "category": "station_thumbnail_1",
+      "url": "https://images.unsplash.com/photo-1707758283240-814ee7fbb33a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwzfHxFViUyMGNoYXJnaW5nJTIwc3RhdGlvbiUyMG5pZ2h0fGVufDB8fHx8MTc3NzYzMzQwOXww&ixlib=rb-4.1.0&q=85",
+      "description": "EV station map preview thumbnail 1"
+    },
+    {
+      "category": "station_thumbnail_2",
+      "url": "https://images.pexels.com/photos/36405842/pexels-photo-36405842.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Close-up plugging in for booking station preview"
+    },
+    {
+      "category": "station_thumbnail_3",
+      "url": "https://images.unsplash.com/photo-1639302610362-4c86747e8680?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwyfHxlbGVjdHJpYyUyMGNhciUyMGNoYXJnaW5nfGVufDB8fHx8MTc3NzYzMzQxMHww&ixlib=rb-4.1.0&q=85",
+      "description": "Electric car plugged in for station preview"
+    },
+    {
+      "category": "dashboard_background",
+      "url": "https://images.unsplash.com/photo-1764228516476-cbd01c414f12?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBlbGVjdHJpYyUyMGNhciUyMGRhc2hib2FyZHxlbnwwfHx8fDE3Nzc2MzM0MTB8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Partner dashboard hero header background"
+    },
+    {
+      "category": "abstract_neon_bg",
+      "url": "https://images.unsplash.com/photo-1762019271351-96cd8ca6c24a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBhYnN0cmFjdCUyMG5lb24lMjBncmVlbiUyMGxpbmVzJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzc3NjMzNDE0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract neon lines on black for loading or splash screens"
+    },
+    {
+      "category": "logo_icon",
+      "url": "https://images.unsplash.com/photo-1756109060383-d9d02b93e530?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwzfHxlbGVjdHJpYyUyMHZlaGljbGUlMjBsb2dvJTIwaWNvbnxlbnwwfHx8fDE3Nzc2MzM0MTR8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Electric car charging symbol for app icon or empty state"
+    }
+  ],
+  "icons": {
+    "library": "lucide-react-native / lucide-react",
+    "stroke_width": 2,
+    "size": {
+      "small": 16,
+      "base": 24,
+      "large": 32
+    }
+  },
+  "ux_patterns": {
+    "loading": "Skeleton loaders with dark grey base (#1A1A1A) and shimmer effect.",
+    "empty_state": "Centered muted icon (text-secondary) with a descriptive label and primary CTA button below.",
+    "booking_flow": "Instant slide-up bottom sheet with clear typography, showing availability and 'Slide to Charge' or 'Tap to Book' CTA.",
+    "charging_session": "Massive circular progress ring in the center pulsing with electric green. Large typography for kWh and time elapsed.",
+    "admin_dashboard": "Grid-based bento layout. Dark mode with minimal borders, using electric green for active sessions and trends.",
+    "testing": "All interactive elements must include data-testid attributes (e.g., data-testid='start-charging-btn')."
+  },
+  "instructions_to_main_agent": [
+    "Use Tailwind CSS / NativeWind for styling in React Native components. Stick to the dark theme with #00E676 primary accent.",
+    "Implement Google Login for both Customer and Partner apps. Ensure role selection is clear.",
+    "For the Customer app, focus heavily on Map UI. Use MapView with custom markers. The station detail should open as a Bottom Sheet.",
+    "For the Charging screen, implement a large animated circular progress indicator (using react-native-svg or similar).",
+    "Partner app requires a multi-step onboarding form with clear validation and image upload functionality.",
+    "Web Admin Panel should be responsive, dark-themed, built with pure Tailwind and Shadcn-like components adapted for React Web. Use Recharts for analytics.",
+    "Ensure all text has sufficient contrast against the #0A0A0A background.",
+    "Never use generic default alerts; use custom modals or toasts (e.g., Sonner for web, custom toast for Native)."
+  ]
+}
