@@ -30,7 +30,22 @@ export default function AuthCallback() {
           body: JSON.stringify({ session_id }),
         });
         if (res?.session_token) setToken(res.session_token);
-        setUserDirect(res.user, res.session_token);
+        let user = res.user;
+        // Apply desired role from landing CTA, if any
+        const desired = window.localStorage.getItem("voltgo_desired_role");
+        if (desired === "customer" || desired === "partner") {
+          if (!user?.role || (user.role !== desired && user.role !== "admin")) {
+            try {
+              const updated = await api("/api/auth/set-role", {
+                method: "POST",
+                body: JSON.stringify({ role: desired }),
+              });
+              user = updated;
+            } catch {}
+          }
+          window.localStorage.removeItem("voltgo_desired_role");
+        }
+        setUserDirect(user, res.session_token);
         window.history.replaceState({}, document.title, "/");
         router.replace("/");
       } catch {

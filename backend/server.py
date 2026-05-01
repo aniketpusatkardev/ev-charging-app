@@ -269,7 +269,17 @@ async def list_stations(
     available_only: bool = False,
     lat: Optional[float] = None,
     lng: Optional[float] = None,
+    near_lat: Optional[float] = None,
+    near_lng: Optional[float] = None,
+    radius_km: Optional[float] = None,
 ):
+    """
+    - lat/lng: user's location (used for the `distance_km` shown on each card)
+    - near_lat/near_lng: optional SEARCH CENTER (e.g., geocoded area). Stations are filtered
+      to those within `radius_km` of this center.
+    - If radius produces zero results, falls back to the nearest 5 to the search center,
+      flagged with `outside_radius=True`.
+    """
     q: Dict[str, Any] = {"status": "active"}
     if fast_only:
         q["charger_types"] = {"$in": ["Fast DC"]}
@@ -277,16 +287,73 @@ async def list_stations(
         q["price_per_kwh"] = {"$lte": max_price}
     if available_only:
         q["available_slots"] = {"$gt": 0}
-    docs = await db.stations.find(q, {"_id": 0}).to_list(200)
-    if lat is not None and lng is not None:
+    docs = await db.stations.find(q, {"_id": 0}).to_list(500)
+
+    user_lat = lat
+    user_lng = lng
+    # If user location is missing but we have a search center, use search center for distance.
+    if user_lat is None and near_lat is not None:
+        user_lat, user_lng = near_lat, near_lng
+
+    # Compute distance from user to every station
+    if user_lat is not None and user_lng is not None:
         for d in docs:
-            d["distance_km"] = round(haversine_km(lat, lng, d["latitude"], d["longitude"]), 2)
-        docs.sort(key=lambda x: x.get("distance_km", 9999))
+            d["distance_km"] = round(
+                haversine_km(user_lat, user_lng, d["latitude"], d["longitude"]), 2
+            )
     else:
-        # default: seed-ordered, add mock distance
         for i, d in enumerate(docs):
             d["distance_km"] = round(0.8 + i * 0.6, 2)
+
+    # Apply geo search if provided
+    if near_lat is not None and near_lng is not None:
+        for d in docs:
+            d["search_distance_km"] = round(
+                haversine_km(near_lat, near_lng, d["latitude"], d["longitude"]), 2
+            )
+        r = radius_km if radius_km is not None else 5.0
+        in_radius = [d for d in docs if d["search_distance_km"] <= r]
+        if in_radius:
+            in_radius.sort(key=lambda x: x["search_distance_km"])
+            return in_radius
+        # fallback: nearest 5 to the search center, marked
+        docs.sort(key=lambda x: x["search_distance_km"])
+        out = docs[:5]
+        for d in out:
+            d["outside_radius"] = True
+        return out
+
+    # No geo search → sort by distance from user
+    docs.sort(key=lambda x: x.get("distance_km", 9999))
     return docs
+
+
+@api_router.get("/geocode")
+async def geocode(q: str):
+    """Geocode a free-text place query via OpenStreetMap Nominatim. No key required."""
+    if not q or len(q.strip()) < 2:
+        raise HTTPException(status_code=400, detail="query too short")
+    url = "https://nominatim.openstreetmap.org/search"
+    params = {"q": q, "format": "json", "limit": 1, "addressdetails": 0}
+    headers = {"User-Agent": "VoltGo/1.0 (contact@voltgo.app)"}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as hc:
+            r = await hc.get(url, params=params, headers=headers)
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail="geocode upstream error")
+        data = r.json()
+    except httpx.HTTPError as e:
+        logger.warning("geocode failed: %s", e)
+        raise HTTPException(status_code=502, detail="geocode failed")
+    if not data:
+        return {"found": False}
+    hit = data[0]
+    return {
+        "found": True,
+        "lat": float(hit["lat"]),
+        "lng": float(hit["lon"]),
+        "display_name": hit.get("display_name", q),
+    }
 
 
 @api_router.get("/stations/{station_id}")

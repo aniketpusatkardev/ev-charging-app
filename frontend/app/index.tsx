@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ImageBackground, ActivityIndicator, ScrollView, TouchableOpacity, Image } from "react-native";
+import { View, Text, StyleSheet, ImageBackground, ActivityIndicator, ScrollView, TouchableOpacity, Image, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/auth";
-import { Button } from "../src/ui";
 import { theme } from "../src/theme";
 import { Ionicons } from "@expo/vector-icons";
+
+const DESIRED_ROLE_KEY = "voltgo_desired_role";
+
+function rememberDesiredRole(role: "customer" | "partner") {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    window.localStorage.setItem(DESIRED_ROLE_KEY, role);
+  }
+}
 
 export default function Index() {
   const router = useRouter();
@@ -13,9 +20,8 @@ export default function Index() {
   const [picking, setPicking] = useState<null | "customer" | "partner" | "admin">(null);
 
   useEffect(() => {
-    if (loading) return;
-    if (!user) return;
-    if (!user.role) return; // show role picker below
+    if (loading || !user) return;
+    if (!user.role) return;
     if (user.role === "customer") router.replace("/home");
     else if (user.role === "partner") router.replace("/partner/dashboard");
     else if (user.role === "admin") router.replace("/admin/dashboard");
@@ -29,10 +35,14 @@ export default function Index() {
     );
   }
 
-  // Logged in but no role → role picker
   if (user && !user.role) {
     return <RolePicker />;
   }
+
+  const startGoogleAs = (role: "customer" | "partner") => {
+    rememberDesiredRole(role);
+    loginWithGoogle();
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
@@ -55,25 +65,46 @@ export default function Index() {
             India&apos;s cleanest two-sided EV charging network. Find a fast charger in seconds — or host one and earn passively.
           </Text>
 
-          <View style={{ height: 32 }} />
+          <View style={{ height: 28 }} />
 
-          <Button
-            testID="google-login-btn"
-            title="Continue with Google"
-            onPress={loginWithGoogle}
-            icon={<Ionicons name="logo-google" size={18} color="#001107" />}
-          />
+          <TouchableOpacity
+            testID="login-as-driver"
+            activeOpacity={0.85}
+            onPress={() => startGoogleAs("customer")}
+            style={[styles.entryBtn, { backgroundColor: theme.colors.primary }]}
+          >
+            <Ionicons name="car-sport" size={20} color="#001107" />
+            <View style={{ marginLeft: 12, flex: 1 }}>
+              <Text style={[styles.entryTitle, { color: "#001107" }]}>I drive an EV</Text>
+              <Text style={[styles.entrySub, { color: "#003319" }]}>Sign in with Google · find chargers near you</Text>
+            </View>
+            <Ionicons name="logo-google" size={18} color="#001107" />
+          </TouchableOpacity>
 
-          <View style={{ height: 14 }} />
+          <View style={{ height: 12 }} />
 
-          <Text style={styles.demoLabel}>OR TRY DEMO MODE</Text>
+          <TouchableOpacity
+            testID="login-as-partner"
+            activeOpacity={0.85}
+            onPress={() => startGoogleAs("partner")}
+            style={[styles.entryBtn, { backgroundColor: theme.colors.elevated, borderWidth: 1, borderColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="business" size={20} color={theme.colors.primary} />
+            <View style={{ marginLeft: 12, flex: 1 }}>
+              <Text style={[styles.entryTitle, { color: "#fff" }]}>I host a property</Text>
+              <Text style={[styles.entrySub, { color: theme.colors.textSecondary }]}>Sign in with Google · earn from your parking</Text>
+            </View>
+            <Ionicons name="logo-google" size={18} color="#fff" />
+          </TouchableOpacity>
+
+          <Text style={styles.demoLabel}>OR TRY DEMO MODE (no Google)</Text>
           <View style={styles.demoRow}>
             <TouchableOpacity
               testID="demo-customer-btn"
               style={[styles.demoBtn, picking === "customer" && styles.demoBtnActive]}
               onPress={async () => { setPicking("customer"); try { await devLogin("customer"); } finally { setPicking(null); } }}
             >
-              <Ionicons name="car-sport" size={20} color={theme.colors.primary} />
+              <Ionicons name="car-sport" size={18} color={theme.colors.primary} />
               <Text style={styles.demoBtnText}>Customer</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -81,7 +112,7 @@ export default function Index() {
               style={[styles.demoBtn, picking === "partner" && styles.demoBtnActive]}
               onPress={async () => { setPicking("partner"); try { await devLogin("partner"); } finally { setPicking(null); } }}
             >
-              <Ionicons name="business" size={20} color={theme.colors.primary} />
+              <Ionicons name="business" size={18} color={theme.colors.primary} />
               <Text style={styles.demoBtnText}>Partner</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -89,7 +120,7 @@ export default function Index() {
               style={[styles.demoBtn, picking === "admin" && styles.demoBtnActive]}
               onPress={async () => { setPicking("admin"); try { await devLogin("admin"); } finally { setPicking(null); } }}
             >
-              <Ionicons name="shield-checkmark" size={20} color={theme.colors.primary} />
+              <Ionicons name="shield-checkmark" size={18} color={theme.colors.primary} />
               <Text style={styles.demoBtnText}>Admin</Text>
             </TouchableOpacity>
           </View>
@@ -111,9 +142,7 @@ function RolePicker() {
     try {
       await setRole(r);
       router.replace(r === "customer" ? "/home" : "/partner/dashboard");
-    } finally {
-      setLoading(null);
-    }
+    } finally { setLoading(null); }
   };
 
   return (
@@ -168,14 +197,17 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: "row", alignItems: "center", marginBottom: 24 },
   logoBox: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
   brand: { color: "#fff", fontSize: 22, fontWeight: "800", marginLeft: 10, letterSpacing: 0.5 },
-  tagline: { color: "#fff", fontSize: 48, fontWeight: "800", letterSpacing: -1.5, lineHeight: 52 },
-  subtag: { color: theme.colors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 16 },
-  demoLabel: { textAlign: "center", color: theme.colors.textTertiary, fontSize: 11, fontWeight: "700", letterSpacing: 2, marginVertical: 12 },
+  tagline: { color: "#fff", fontSize: 44, fontWeight: "800", letterSpacing: -1.5, lineHeight: 48 },
+  subtag: { color: theme.colors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 14 },
+  entryBtn: { flexDirection: "row", alignItems: "center", padding: 18, borderRadius: 18 },
+  entryTitle: { fontSize: 16, fontWeight: "800" },
+  entrySub: { fontSize: 12, marginTop: 2 },
+  demoLabel: { textAlign: "center", color: theme.colors.textTertiary, fontSize: 11, fontWeight: "700", letterSpacing: 2, marginVertical: 14 },
   demoRow: { flexDirection: "row", gap: 8 },
-  demoBtn: { flex: 1, backgroundColor: theme.colors.elevated, paddingVertical: 14, borderRadius: 16, alignItems: "center", borderWidth: 1, borderColor: theme.colors.borderSubtle },
+  demoBtn: { flex: 1, backgroundColor: theme.colors.elevated, paddingVertical: 12, borderRadius: 14, alignItems: "center", borderWidth: 1, borderColor: theme.colors.borderSubtle },
   demoBtnActive: { borderColor: theme.colors.primary },
-  demoBtnText: { color: "#fff", fontSize: 13, fontWeight: "600", marginTop: 6 },
-  footer: { color: theme.colors.textTertiary, fontSize: 11, textAlign: "center", marginTop: 24 },
+  demoBtnText: { color: "#fff", fontSize: 12, fontWeight: "600", marginTop: 4 },
+  footer: { color: theme.colors.textTertiary, fontSize: 11, textAlign: "center", marginTop: 20 },
   hello: { color: theme.colors.textSecondary, fontSize: 13 },
   name: { color: "#fff", fontSize: 18, fontWeight: "700" },
   pickTitle: { color: "#fff", fontSize: 28, fontWeight: "800", letterSpacing: -0.5 },
