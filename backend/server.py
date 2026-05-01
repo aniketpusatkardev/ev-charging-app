@@ -620,29 +620,52 @@ async def payments_checkout(body: CheckoutBody, request: Request, user: User = D
 
 @api_router.get("/payments/status/{session_id}")
 async def payments_status(session_id: str, request: Request):
-    host_url = str(request.base_url).rstrip("/")
-    webhook_url = f"{host_url}/api/webhook/stripe"
-    stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
-    status_obj = await stripe_checkout.get_checkout_status(session_id)
+    # Fetch via stripe SDK (using same proxy base as the lib for sk_test_emergent).
+    # If the proxy can't read back the session (known proxy quirk in test mode), fall
+    # back to the locally-tracked transaction status so polling stays graceful.
+    import stripe as stripe_sdk
+    stripe_sdk.api_key = STRIPE_API_KEY
+    if "sk_test_emergent" in STRIPE_API_KEY:
+        stripe_sdk.api_base = "https://integrations.emergentagent.com/stripe"
+
+    status = "open"
+    payment_status = "unpaid"
+    amount_total = 0
+    currency = "usd"
+    fetched = False
+    try:
+        sess = stripe_sdk.checkout.Session.retrieve(session_id)
+        status = sess.get("status") or status
+        payment_status = sess.get("payment_status") or payment_status
+        amount_total = sess.get("amount_total") or 0
+        currency = sess.get("currency") or "usd"
+        fetched = True
+    except Exception as e:
+        logger.warning("stripe status fetch failed (falling back to local tx): %s", e)
+
     tx = await db.payment_transactions.find_one({"payment_session_id": session_id}, {"_id": 0})
-    if tx and tx.get("payment_status") != "paid":
-        await db.payment_transactions.update_one(
-            {"payment_session_id": session_id},
-            {"$set": {
-                "status": status_obj.status,
-                "payment_status": status_obj.payment_status,
-            }},
-        )
-        if status_obj.payment_status == "paid":
-            await db.charging_sessions.update_one(
-                {"session_id": tx["charging_session_id"]},
-                {"$set": {"status": "paid"}},
+    if tx:
+        if not fetched:
+            # use locally-tracked status (updated by webhook)
+            payment_status = tx.get("payment_status") or "pending"
+            status = tx.get("status") or "open"
+            amount_total = int(round((tx.get("amount") or 0) * 100))
+            currency = tx.get("currency") or "usd"
+        if tx.get("payment_status") != "paid":
+            await db.payment_transactions.update_one(
+                {"payment_session_id": session_id},
+                {"$set": {"status": status, "payment_status": payment_status}},
             )
+            if payment_status == "paid":
+                await db.charging_sessions.update_one(
+                    {"session_id": tx["charging_session_id"]},
+                    {"$set": {"status": "paid"}},
+                )
     return {
-        "status": status_obj.status,
-        "payment_status": status_obj.payment_status,
-        "amount_total": status_obj.amount_total,
-        "currency": status_obj.currency,
+        "status": status,
+        "payment_status": payment_status,
+        "amount_total": amount_total,
+        "currency": currency,
     }
 
 

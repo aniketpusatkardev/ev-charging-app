@@ -122,13 +122,21 @@ def test_payments_checkout(customer, charging_session):
     assert "url" in j and j["url"].startswith("http")
     assert "session_id" in j
 
-    # Status polling — known issue: emergentintegrations Pydantic CheckoutStatusResponse
-    # fails to validate StripeObject metadata. Endpoint returns 500. Skip-assertion.
+    # Status polling — main agent replaced emergentintegrations path with stripe SDK
+    # + local fallback. Endpoint must return 200 even when proxy can't read session.
     s = requests.get(f"{API}/payments/status/{j['session_id']}", timeout=30)
-    if s.status_code != 200:
-        pytest.skip(f"payments/status known emergentintegrations bug: {s.status_code}")
+    assert s.status_code == 200, s.text
     sj = s.json()
     assert "status" in sj and "payment_status" in sj
+    assert "amount_total" in sj and "currency" in sj
+
+
+def test_payments_status_unknown_session_graceful():
+    # Unknown session id and no local tx — endpoint must still return 200 defaults.
+    r = requests.get(f"{API}/payments/status/cs_test_unknown_xyz_nope", timeout=30)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert "status" in j and "payment_status" in j
 
 
 # --------- Partner ---------
