@@ -43,13 +43,18 @@ Two-sided EV charging marketplace: drivers find/book/charge at any station; land
 - Payments: `/payments/checkout`, `/payments/status/{id}`, `/webhook/stripe`
 
 ## Test Status
-17/17 backend pytest passing. UI flows verified via Playwright (customer charge flow → real Stripe URL, partner onboarding submit, admin approve).
+24/24 backend pytest passing (incl. 6 PDF invoice tests). UI flows verified via Playwright (customer charge flow → real Stripe URL, partner onboarding submit, admin approve, invoice download).
+
+## Invoices & email
+- **PDF invoices**: Server-side via `reportlab`. `GET /api/invoice/{session_id}` streams a branded `application/pdf` (logo, station, kWh, GST 18%, totals, PAID stamp on paid sessions). Owner-only (admin can fetch any).
+- **Email**: MOCKED via `_send_invoice_email_mock()` (logs to backend stderr as `[MOCK EMAIL] to=...`). Fires once on the unpaid → paid transition (idempotent across webhook + local-fallback paths). Swap implementation with Resend/SendGrid by editing one function.
+- **Frontend**: `Invoice` button on history items fetches the PDF with auth and opens it in a new tab.
 
 ## NOT in MVP (deferred)
 - Native react-native-maps (we use a beautiful pseudo-map for preview)
 - QR scanner camera integration (UI tile present, not wired)
-- Email invoice PDF generation (button shows "sent" toast)
 - Real photo uploads (UI grid is mocked)
+- Real email delivery (Resend/SendGrid) — function call site ready, just needs API key + 1-line replacement
 
 ## Smart business enhancement
 **70% revenue share** model already wired into partner earnings calc — visible in onboarding's live "Est. monthly earnings" card (turns sign-up into a self-qualifying funnel).
