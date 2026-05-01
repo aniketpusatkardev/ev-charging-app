@@ -1,10 +1,11 @@
 """VoltGo - EV Charging Marketplace Backend"""
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Cookie, Header
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import io
 import logging
 import math
 import uuid
@@ -13,6 +14,12 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta
 import httpx
+
+# --- PDF ---
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.lib.colors import HexColor
+from reportlab.pdfgen import canvas
 
 # --- Stripe ---
 from emergentintegrations.payments.stripe.checkout import (
@@ -661,6 +668,13 @@ async def payments_status(session_id: str, request: Request):
                     {"session_id": tx["charging_session_id"]},
                     {"$set": {"status": "paid"}},
                 )
+                # mocked invoice email
+                user_doc = await db.users.find_one({"user_id": tx["user_id"]}, {"_id": 0}) or {}
+                await _send_invoice_email_mock(
+                    user_doc.get("email", ""),
+                    f"VG-{tx['charging_session_id'][-8:].upper()}",
+                    float(tx.get("amount") or 0),
+                )
     return {
         "status": status,
         "payment_status": payment_status,
@@ -692,7 +706,185 @@ async def stripe_webhook(request: Request):
                 {"session_id": tx["charging_session_id"]},
                 {"$set": {"status": "paid"}},
             )
+            user_doc = await db.users.find_one({"user_id": tx["user_id"]}, {"_id": 0}) or {}
+            await _send_invoice_email_mock(
+                user_doc.get("email", ""),
+                f"VG-{tx['charging_session_id'][-8:].upper()}",
+                float(tx.get("amount") or 0),
+            )
     return {"ok": True}
+
+
+# -------------------- Invoice (PDF) --------------------
+def _build_invoice_pdf(*, invoice_no: str, user: dict, station: dict, session: dict) -> bytes:
+    """Generate a clean branded VoltGo invoice PDF (A4)."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    W, H = A4
+    GREEN = HexColor("#00E676")
+    DARK = HexColor("#0A0A0A")
+    TXT = HexColor("#1a1a1a")
+    MUTED = HexColor("#777777")
+    LINE = HexColor("#dddddd")
+
+    # Top dark header band
+    c.setFillColor(DARK)
+    c.rect(0, H - 36 * mm, W, 36 * mm, fill=1, stroke=0)
+    # Logo block
+    c.setFillColor(GREEN)
+    c.roundRect(18 * mm, H - 28 * mm, 14 * mm, 14 * mm, 3 * mm, fill=1, stroke=0)
+    c.setFillColor(DARK)
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(20.5 * mm, H - 22.5 * mm, "⚡")
+    c.setFillColor(HexColor("#ffffff"))
+    c.setFont("Helvetica-Bold", 22)
+    c.drawString(36 * mm, H - 19 * mm, "VoltGo")
+    c.setFont("Helvetica", 9)
+    c.setFillColor(GREEN)
+    c.drawString(36 * mm, H - 24 * mm, "EV Charging Marketplace")
+    # INVOICE label right
+    c.setFont("Helvetica-Bold", 22)
+    c.setFillColor(HexColor("#ffffff"))
+    c.drawRightString(W - 18 * mm, H - 19 * mm, "INVOICE")
+    c.setFont("Helvetica", 9)
+    c.setFillColor(GREEN)
+    c.drawRightString(W - 18 * mm, H - 24 * mm, f"#{invoice_no}")
+
+    # Bill to / meta
+    y = H - 50 * mm
+    c.setFillColor(TXT)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(18 * mm, y, "BILLED TO")
+    c.drawRightString(W - 18 * mm, y, "INVOICE DETAILS")
+    c.setFont("Helvetica", 11)
+    c.setFillColor(TXT)
+    c.drawString(18 * mm, y - 6 * mm, user.get("name") or "Customer")
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 9)
+    c.drawString(18 * mm, y - 11 * mm, user.get("email") or "")
+
+    # right meta
+    started = session.get("started_at")
+    if isinstance(started, str):
+        try:
+            started = datetime.fromisoformat(started)
+        except Exception:
+            started = datetime.now(timezone.utc)
+    if not started:
+        started = datetime.now(timezone.utc)
+    issued = datetime.now(timezone.utc)
+    c.setFillColor(TXT)
+    c.setFont("Helvetica", 9)
+    c.drawRightString(W - 18 * mm, y - 6 * mm, f"Issued: {issued.strftime('%d %b %Y')}")
+    c.drawRightString(W - 18 * mm, y - 11 * mm, f"Session: {session.get('session_id')}")
+
+    # Station card
+    box_y = y - 28 * mm
+    c.setStrokeColor(LINE)
+    c.setLineWidth(0.5)
+    c.roundRect(18 * mm, box_y, W - 36 * mm, 22 * mm, 3 * mm, fill=0, stroke=1)
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(22 * mm, box_y + 16 * mm, "CHARGED AT")
+    c.setFillColor(TXT)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(22 * mm, box_y + 10 * mm, station.get("name") or "Station")
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 9)
+    c.drawString(22 * mm, box_y + 5 * mm, station.get("address") or "")
+
+    # Line item table
+    th = box_y - 14 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(18 * mm, th, "DESCRIPTION")
+    c.drawRightString(120 * mm, th, "UNITS")
+    c.drawRightString(150 * mm, th, "RATE")
+    c.drawRightString(W - 18 * mm, th, "AMOUNT")
+    c.setStrokeColor(LINE)
+    c.line(18 * mm, th - 2 * mm, W - 18 * mm, th - 2 * mm)
+
+    kwh = float(session.get("kwh_used") or 0)
+    rate = float(session.get("price_per_kwh") or 0)
+    energy_cost = round(kwh * rate, 2)
+    gst = round(energy_cost * 0.18, 2)
+    total = round(energy_cost + gst, 2)
+
+    row_y = th - 10 * mm
+    c.setFillColor(TXT)
+    c.setFont("Helvetica", 10)
+    c.drawString(18 * mm, row_y, "EV charging — energy delivered")
+    c.drawRightString(120 * mm, row_y, f"{kwh:.2f} kWh")
+    c.drawRightString(150 * mm, row_y, f"₹{rate:.2f}")
+    c.drawRightString(W - 18 * mm, row_y, f"₹{energy_cost:.2f}")
+
+    # Totals
+    ty = row_y - 18 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 10)
+    c.drawRightString(150 * mm, ty, "Subtotal")
+    c.drawRightString(W - 18 * mm, ty, f"₹{energy_cost:.2f}")
+    c.drawRightString(150 * mm, ty - 6 * mm, "GST (18%)")
+    c.drawRightString(W - 18 * mm, ty - 6 * mm, f"₹{gst:.2f}")
+    c.setStrokeColor(LINE)
+    c.line(110 * mm, ty - 9 * mm, W - 18 * mm, ty - 9 * mm)
+    c.setFillColor(TXT)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawRightString(150 * mm, ty - 15 * mm, "TOTAL")
+    c.setFillColor(GREEN if session.get("status") == "paid" else TXT)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawRightString(W - 18 * mm, ty - 15 * mm, f"₹{total:.2f}")
+
+    # Paid stamp
+    if session.get("status") == "paid":
+        c.saveState()
+        c.translate(W - 60 * mm, ty - 35 * mm)
+        c.rotate(-12)
+        c.setStrokeColor(GREEN)
+        c.setLineWidth(2)
+        c.roundRect(0, 0, 40 * mm, 14 * mm, 2 * mm, fill=0, stroke=1)
+        c.setFillColor(GREEN)
+        c.setFont("Helvetica-Bold", 16)
+        c.drawCentredString(20 * mm, 5 * mm, "PAID")
+        c.restoreState()
+
+    # Footer
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8)
+    c.drawString(18 * mm, 20 * mm, "VoltGo Energy Pvt. Ltd. · GSTIN: 27AAAVO1234X1Z2 · noreply@voltgo.app")
+    c.drawString(18 * mm, 16 * mm, "This is a system-generated invoice and does not require a signature.")
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    return buf.getvalue()
+
+
+async def _send_invoice_email_mock(user_email: str, invoice_no: str, total: float):
+    """MOCKED email — logs to console; swap with Resend/SendGrid later."""
+    logger.info(
+        "[MOCK EMAIL] to=%s from=noreply@voltgo.app subject='VoltGo invoice %s — ₹%.2f paid'",
+        user_email, invoice_no, total,
+    )
+
+
+@api_router.get("/invoice/{session_id}")
+async def get_invoice(session_id: str, user: User = Depends(get_current_user)):
+    s = await db.charging_sessions.find_one({"session_id": session_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "session not found")
+    if s["user_id"] != user.user_id and user.role != "admin":
+        raise HTTPException(403, "forbidden")
+    station = await db.stations.find_one({"station_id": s["station_id"]}, {"_id": 0}) or {}
+    user_doc = await db.users.find_one({"user_id": s["user_id"]}, {"_id": 0}) or {}
+    invoice_no = f"VG-{session_id[-8:].upper()}"
+    pdf_bytes = _build_invoice_pdf(invoice_no=invoice_no, user=user_doc, station=station, session=s)
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{invoice_no}.pdf"'},
+    )
+
 
 
 # -------------------- Seed data --------------------

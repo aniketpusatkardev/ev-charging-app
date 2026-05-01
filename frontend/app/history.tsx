@@ -3,9 +3,11 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { api } from "../src/auth";
+import { api, getToken } from "../src/auth";
 import { theme } from "../src/theme";
 import { Card, StatusBadge, Button } from "../src/ui";
+
+const API = process.env.EXPO_PUBLIC_BACKEND_URL as string;
 
 export default function History() {
   const router = useRouter();
@@ -13,6 +15,27 @@ export default function History() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { api("/api/history").then(setItems).finally(() => setLoading(false)); }, []);
+
+  const downloadInvoice = async (sid: string) => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      // Fetch with auth, open as blob (cookies + bearer both work)
+      try {
+        const t = getToken();
+        const res = await fetch(`${API}/api/invoice/${sid}`, {
+          credentials: "include",
+          headers: t ? { Authorization: `Bearer ${t}` } : {},
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+      } catch (e: any) {
+        window.alert(`Could not open invoice: ${e.message}`);
+      }
+    } else {
+      Alert.alert("Invoice", `Invoice URL: ${API}/api/invoice/${sid}`);
+    }
+  };
 
   const payFor = async (sid: string) => {
     try {
@@ -72,7 +95,7 @@ export default function History() {
               <Button
                 title="Invoice"
                 variant="secondary"
-                onPress={() => { if (Platform.OS === "web") window.alert("Invoice sent to your email."); }}
+                onPress={() => downloadInvoice(it.session_id)}
                 style={{ flex: 1 }}
                 testID={`history-invoice-${it.session_id}`}
               />
