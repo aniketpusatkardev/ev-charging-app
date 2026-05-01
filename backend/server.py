@@ -635,10 +635,10 @@ async def payments_status(session_id: str, request: Request):
     fetched = False
     try:
         sess = stripe_sdk.checkout.Session.retrieve(session_id)
-        status = sess.get("status") or status
-        payment_status = sess.get("payment_status") or payment_status
-        amount_total = sess.get("amount_total") or 0
-        currency = sess.get("currency") or "usd"
+        status = getattr(sess, "status", None) or status
+        payment_status = getattr(sess, "payment_status", None) or payment_status
+        amount_total = getattr(sess, "amount_total", None) or 0
+        currency = getattr(sess, "currency", None) or "usd"
         fetched = True
     except Exception as e:
         logger.warning("stripe status fetch failed (falling back to local tx): %s", e)
