@@ -1030,19 +1030,8 @@ SEED_STATIONS = [
 
 @app.on_event("startup")
 async def on_startup():
-    # seed stations
-    count = await db.stations.count_documents({})
-    if count == 0:
-        for s in SEED_STATIONS:
-            doc = {
-                "station_id": f"stn_{uuid.uuid4().hex[:10]}",
-                "status": "active",
-                "partner_id": None,
-                **s,
-            }
-            await db.stations.insert_one(doc.copy())
-        logger.info("Seeded %d stations", len(SEED_STATIONS))
-    # ensure demo admin user exists
+    # NOTE: seed stations intentionally removed — production starts empty.
+    # ensure demo admin user exists (no-op if already there)
     if not await db.users.find_one({"email": "demo.admin@voltgo.app"}):
         await db.users.insert_one({
             "user_id": f"user_{uuid.uuid4().hex[:12]}",

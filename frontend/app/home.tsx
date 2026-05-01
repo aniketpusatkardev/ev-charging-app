@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ImageBackground, Image, ActivityIndicator, RefreshControl, TextInput, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, RefreshControl, TextInput, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api, useAuth } from "../src/auth";
 import { theme } from "../src/theme";
 import { Card, Chip } from "../src/ui";
+import { MapView } from "../src/MapView";
 
 type Station = {
   station_id: string;
@@ -110,13 +111,14 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ImageBackground
-        source={{ uri: "https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?w=1200" }}
-        style={styles.mapArea}
-        imageStyle={{ opacity: 0.35 }}
-      >
-        <View style={styles.mapOverlay} />
-        <View style={styles.mapTop}>
+      <View style={styles.mapArea}>
+        <MapView
+          user={userCoords}
+          markers={stations.map(s => ({ lat: s.latitude, lng: s.longitude, title: s.name, subtitle: `${s.distance_km} km · ₹${s.price_per_kwh}/kWh` }))}
+          height={260}
+          onMarkerClick={(idx) => router.push(`/station/${stations[idx].station_id}`)}
+        />
+        <View style={styles.mapTopFloat} pointerEvents="box-none">
           <TouchableOpacity onPress={() => router.push("/profile")} testID="profile-btn" style={styles.avatarBtn}>
             {user?.picture ? <Image source={{ uri: user.picture }} style={{ width: 40, height: 40, borderRadius: 20 }} /> :
               <Text style={{ color: "#001107", fontWeight: "800" }}>{user?.name?.[0] || "U"}</Text>}
@@ -141,20 +143,13 @@ export default function Home() {
           </TouchableOpacity>
         </View>
 
-        {/* fake markers */}
-        <View style={[styles.marker, { top: "28%", left: "22%" }]}><Ionicons name="flash" size={14} color="#001107" /></View>
-        <View style={[styles.marker, { top: "45%", left: "62%" }]}><Ionicons name="flash" size={14} color="#001107" /></View>
-        <View style={[styles.marker, { top: "62%", left: "34%" }]}><Ionicons name="flash" size={14} color="#001107" /></View>
-        <View style={[styles.markerUser]}><View style={styles.markerUserDot} /></View>
-
-        {/* Location status pill */}
         <View style={styles.locPill}>
           <Ionicons name={locStatus === "granted" ? "navigate" : "location-outline"} size={12} color={theme.colors.primary} />
           <Text style={styles.locPillText}>
             {locStatus === "granted" ? "Using your location" : locStatus === "denied" ? "Location denied · using Mumbai" : locStatus === "unavailable" ? "Mumbai (default)" : "Locating you…"}
           </Text>
         </View>
-      </ImageBackground>
+      </View>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -240,16 +235,12 @@ function StationCard({ station, onPress }: { station: Station; onPress: () => vo
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.bg },
-  mapArea: { height: 260, backgroundColor: "#0e1a14" },
-  mapOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,30,20,0.55)" },
-  mapTop: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, gap: 10 },
+  mapArea: { height: 260, backgroundColor: "#0e1a14", position: "relative" },
+  mapTopFloat: { position: "absolute", top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   avatarBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
   searchBox: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: theme.colors.surface, borderRadius: 999, paddingHorizontal: 14, height: 44, borderWidth: 1, borderColor: theme.colors.borderSubtle, gap: 8 },
   searchInput: { flex: 1, color: "#fff", fontSize: 14, outlineStyle: "none" as any },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.surface, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  marker: { position: "absolute", width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.primary, alignItems: "center", justifyContent: "center" },
-  markerUser: { position: "absolute", bottom: 40, left: "48%", width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: "#fff", backgroundColor: theme.colors.info, alignItems: "center", justifyContent: "center" },
-  markerUserDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
   locPill: { position: "absolute", bottom: 12, left: 16, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: theme.colors.borderSubtle },
   locPillText: { color: "#fff", fontSize: 11, fontWeight: "600" },
   areaBanner: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: theme.colors.elevated, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.primary, marginBottom: 14 },
