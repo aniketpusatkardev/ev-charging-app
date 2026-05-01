@@ -42,8 +42,18 @@ Two-sided EV charging marketplace: drivers find/book/charge at any station; land
 - Admin: `/admin/analytics`, `/admin/applications`, `/admin/applications/{id}/decision`, `/admin/active-sessions`
 - Payments: `/payments/checkout`, `/payments/status/{id}`, `/webhook/stripe`
 
+## Auth (real Google login + dual entry)
+- Landing screen has 3 entry points: **"I drive an EV"**, **"I host a property"** (both → real Emergent Google OAuth, role pre-applied via localStorage), and a **DEMO MODE** row (Customer/Partner/Admin instant dev-login, no Google needed).
+- Auth callback applies the desired role automatically after the Google flow returns.
+
+## Map / location features
+- **Geolocation**: Home screen requests browser geolocation on mount; falls back to Mumbai coords if denied/unavailable. A status pill shows the current state.
+- **Area search via Nominatim**: Typing in the search bar (e.g. "Bandra", "Powai", "Delhi") debounces 600 ms, calls `/api/geocode` (free OpenStreetMap), then re-fetches `/api/stations?near_lat=&near_lng=&radius_km=5`.
+- **Smart fallback**: If no stations within 5 km of the searched area, backend returns the nearest 5 with `outside_radius:true` and the UI shows: *"No chargers within 5 km of X — showing 5 nearest instead"*.
+- **Distance-from-user** is computed server-side via Haversine and shown on every station card.
+
 ## Test Status
-24/24 backend pytest passing (incl. 6 PDF invoice tests). UI flows verified via Playwright (customer charge flow → real Stripe URL, partner onboarding submit, admin approve, invoice download).
+30/30 backend pytest passing (incl. 6 PDF invoice + 6 geo/search). UI flows verified via Playwright — landing dual CTAs write desired_role to localStorage before Google redirect, area search end-to-end (Bandra → 10 nearby; Delhi → 5-nearest fallback).
 
 ## Invoices & email
 - **PDF invoices**: Server-side via `reportlab`. `GET /api/invoice/{session_id}` streams a branded `application/pdf` (logo, station, kWh, GST 18%, totals, PAID stamp on paid sessions). Owner-only (admin can fetch any).
